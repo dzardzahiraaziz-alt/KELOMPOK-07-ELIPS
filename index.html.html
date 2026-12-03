@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kalkulator Parameter Elips</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+:root{--bg:#eef2f6;--panel:#fff;--ink:#15212e;--mute:#5b6b7c;--line:#d5dde6;--curve:#0b6e8e;--focus:#c93d55;--soft:#e3f0f5;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1720;--panel:#17212c;--ink:#e6edf5;--mute:#93a3b5;--line:#2b3a4a;--curve:#4cc3e6;--focus:#ff7b92;--soft:#1b2c38;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1720;--panel:#17212c;--ink:#e6edf5;--mute:#93a3b5;--line:#2b3a4a;--curve:#4cc3e6;--focus:#ff7b92;--soft:#1b2c38;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif}
+main{max-width:1020px;margin:0 auto;padding:20px 16px 40px}
+h1{font:700 clamp(1.6rem,4vw,2.3rem)/1.15 "Bricolage Grotesque",system-ui,sans-serif;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 18px;max-width:60ch}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px}
+.tabs button{flex:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;border-radius:999px;font:600 .95rem "Source Sans 3",sans-serif;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--curve);border-color:var(--curve);color:#fff}
+.tabs button:focus-visible,input:focus-visible,select:focus-visible,.pre button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.note{color:var(--mute);font-size:.92rem;margin:0 0 12px}
+label{display:block;font-weight:600;font-size:.92rem;margin:10px 0 3px}
+.f{display:flex;gap:6px;align-items:center}
+input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-variant-numeric:tabular-nums}
+.u{color:var(--mute);min-width:34px;font-size:.9rem}
+.pre{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.pre button{border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:5px 10px;font:inherit;font-size:.9rem;cursor:pointer}
+.eq{background:var(--soft);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:1.05rem;overflow-x:auto;white-space:nowrap}
+.err{color:var(--focus);font-weight:600}
+svg{width:100%;height:auto;display:block;background:var(--bg);border-radius:8px;margin-bottom:12px}
+.ax{stroke:var(--line);stroke-width:1}.el{fill:var(--soft);fill-opacity:.7;stroke:var(--curve);stroke-width:2.5}
+.fc{fill:var(--focus)}.ct{fill:var(--ink)}.tx{fill:var(--mute);font-size:11px}
+dl{display:grid;grid-template-columns:minmax(0,auto) 1fr;gap:6px 14px;margin:0}
+dt{color:var(--mute)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+dl>*{padding-bottom:6px;border-bottom:1px solid var(--line)}
+.cap{color:var(--mute);font-size:.85rem;margin:-4px 0 12px}
+</style>
+</head>
+<body>
+<main>
+<h1>Kalkulator parameter elips</h1>
+<p class="sub">Hitung unsur elips, ubah persamaan umum ke bentuk baku, dan telusuri elips pada pemetaan: elips meridian bumi dan elips kesalahan.</p>
+<div class="tabs" role="tablist" id="tabs"></div>
+<div class="grid">
+<section class="card" aria-label="Masukan"><p class="note" id="note"></p><div id="form"></div><div class="pre" id="pre"></div></section>
+<section class="card" aria-live="polite" aria-label="Hasil"><div id="eq" class="eq"></div><svg id="plot" viewBox="0 0 400 400" role="img" aria-label="Gambar elips"></svg><p class="cap" id="cap"></p><dl id="out"></dl></section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const num=v=>parseFloat(String(v).replace(',','.'));
+const fmt=(x,d=4)=>isFinite(x)?x.toLocaleString('id-ID',{maximumFractionDigits:d}):'–';
+const sg=(v,n)=>v===0?n:v>0?'('+n+' − '+fmt(v)+')':'('+n+' + '+fmt(-v)+')';
+const ram=(a,b)=>Math.PI*(3*(a+b)-Math.sqrt((3*a+b)*(a+3*b)));
+
+function elipsRows(h,k,a,b,vert){
+  const c=Math.sqrt(Math.max(a*a-b*b,0)),e=c/a;
+  const P=(x,y)=>'('+fmt(x)+'; '+fmt(y)+')';
+  const f1=vert?[h,k-c]:[h-c,k],f2=vert?[h,k+c]:[h+c,k];
+  const mj=vert?[[h,k-a],[h,k+a]]:[[h-a,k],[h+a,k]];
+  const mn=vert?[[h-b,k],[h+b,k]]:[[h,k-b],[h,k+b]];
+  const X=sg(h,'x')+'²',Y=sg(k,'y')+'²';
+  const eq=vert?X+'/'+fmt(b*b)+' + '+Y+'/'+fmt(a*a)+' = 1':X+'/'+fmt(a*a)+' + '+Y+'/'+fmt(b*b)+' = 1';
+  const dir=c===0?'tidak ada (lingkaran)':(vert?'y = '+fmt(k-a*a/c)+' dan y = '+fmt(k+a*a/c):'x = '+fmt(h-a*a/c)+' dan x = '+fmt(h+a*a/c));
+  return {eq,plot:{h,k,a,b,rot:vert?90:0,c},rows:[
+    ['Pusat',P(h,k)],['c = √(a² − b²)',fmt(c)],['Eksentrisitas e = c/a',fmt(e)],
+    ['Fokus F₁',P(...f1)],['Fokus F₂',P(...f2)],
+    ['Puncak sumbu mayor',P(...mj[0])+' dan '+P(...mj[1])],['Puncak sumbu minor',P(...mn[0])+' dan '+P(...mn[1])],
+    ['Panjang sumbu mayor / minor',fmt(2*a)+' / '+fmt(2*b)],['Latus rektum 2b²/a',fmt(2*b*b/a)],
+    ['Direktriks',dir],['Luas πab',fmt(Math.PI*a*b)],['Keliling (Ramanujan)',fmt(ram(a,b))]]};
+}
+
+const MODES=[
+{name:'Unsur elips',note:'Masukkan setengah sumbu mayor a dan setengah sumbu minor b (a ≥ b).',
+ f:[['a','Setengah sumbu mayor a',5],['b','Setengah sumbu minor b',3],['h','Pusat h (x)',0],['k','Pusat k (y)',0],['o','Arah sumbu mayor','h',[['h','Horizontal'],['v','Vertikal']]]],
+ pre:[['Contoh a=10, b=6',{a:10,b:6,h:0,k:0,o:'h'}],['Meja 160×90',{a:80,b:45,h:0,k:0,o:'h'}]],
+ run(v){if(!(v.a>0&&v.b>0))return{error:'Nilai a dan b harus lebih dari 0.'};if(v.b>v.a)return{error:'Syarat a ≥ b. Tukar nilainya, lalu ubah arah sumbu mayor bila perlu.'};return elipsRows(v.h,v.k,v.a,v.b,v.o==='v');}},
+{name:'Persamaan umum',note:'Untuk Ax² + Cy² + Dx + Ey + F = 0 dengan A dan C bertanda sama. Dilengkapkan kuadratnya menjadi bentuk baku.',
+ f:[['A','A (koefisien x²)',4],['C','C (koefisien y²)',9],['D','D (koefisien x)',-16],['E','E (koefisien y)',18],['F','F (konstanta)',-11]],
+ pre:[['Contoh di laporan',{A:4,C:9,D:-16,E:18,F:-11}]],
+ run(v){const{A,C,D,E,F}=v;if(!A||!C)return{error:'A dan C tidak boleh 0.'};if(A*C<=0)return{error:'A dan C harus bertanda sama agar kurvanya elips.'};
+  const h=-D/(2*A),k=-E/(2*C),R=D*D/(4*A)+E*E/(4*C)-F;if(R/A<=1e-12)return{error:'Persamaan ini berupa satu titik atau tidak memiliki grafik real.'};
+  const p=R/A,q=R/C,vert=q>p;return elipsRows(h,k,Math.sqrt(Math.max(p,q)),Math.sqrt(Math.min(p,q)),vert);}},
+{name:'Elips meridian bumi',note:'Dari sumbu panjang a dan penggepengan 1/f, hitung elips penampang meridian. Gambar memakai penggepengan yang diperbesar 40×.',
+ f:[['a','Sumbu panjang a',6378137,null,'m'],['i','Penggepengan 1/f',298.257223563]],
+ pre:[['WGS 84',{a:6378137,i:298.257223563}],['GRS 80',{a:6378137,i:298.257222101}]],
+ run(v){const{a,i}=v;if(!(a>0&&i>1))return{error:'a harus > 0 dan 1/f harus > 1.'};const f=1/i,b=a*(1-f),e2=f*(2-f),ep2=e2/(1-e2),c=Math.sqrt(a*a-b*b);
+  return{eq:'x²/a² + z²/b² = 1',cap:'Tidak sesuai skala: penggepengan diperbesar 40×.',plot:{h:0,k:0,a:1,b:1-f*40,rot:0,c:Math.sqrt(1-(1-f*40)**2)},
+  rows:[['Penggepengan f',fmt(f,10)],['Sumbu pendek b = a(1 − f)',fmt(b,2)+' m'],['e² = f(2 − f)',fmt(e2,10)],['Eksentrisitas e',fmt(Math.sqrt(e2),6)],['e′² = e²/(1 − e²)',fmt(ep2,10)],['Selisih a − b',fmt((a-b)/1000,3)+' km'],['Rasio b/a',fmt(b/a,6)],['c = √(a² − b²)',fmt(c/1000,2)+' km'],['Latus rektum 2b²/a',fmt(2*b*b/a/1000,2)+' km']]};}},
+{name:'Elips kesalahan',note:'Masukkan matriks kovarians posisi (σx², σy², σxy) dalam satuan yang sama, misalnya mm². Sumbu dan arah dicari dari nilai eigen.',
+ f:[['sx','Varians σx²',4],['sy','Varians σy²',2],['sxy','Kovarians σxy',1],['k','Tingkat kepercayaan','2.4477',[['1','1σ (39,4%)'],['2.1460','90%'],['2.4477','95%'],['3.0349','99%']]]],
+ pre:[['Contoh','{"sx":4,"sy":2,"sxy":1,"k":"2.4477"}']],
+ run(v){const{sx,sy,sxy,k}=v;if(!(sx>0&&sy>0))return{error:'Varians σx² dan σy² harus lebih dari 0.'};if(sx*sy-sxy*sxy<=0)return{error:'Matriks kovarians tidak valid: σx²·σy² harus lebih besar dari σxy².'};
+  const m=(sx+sy)/2,d=Math.sqrt(((sx-sy)/2)**2+sxy*sxy),l1=m+d,l2=m-d,th=0.5*Math.atan2(2*sxy,sx-sy),a=k*Math.sqrt(l1),b=k*Math.sqrt(l2),c=Math.sqrt(a*a-b*b);
+  return{eq:'Elips kesalahan: a = k√λ₁, b = k√λ₂',plot:{h:0,k:0,a,b,rot:th*180/Math.PI,c},
+  rows:[['Nilai eigen λ₁ / λ₂',fmt(l1)+' / '+fmt(l2)],['Faktor skala k',fmt(k)],['Setengah sumbu panjang a',fmt(a)],['Setengah sumbu pendek b',fmt(b)],['Orientasi θ (dari sumbu x, berlawanan arah jarum jam)',fmt(th*180/Math.PI,2)+'°'],['c = √(a² − b²)',fmt(c)],['Eksentrisitas e = c/a',fmt(c/a)]]};}}
+];
+
+let cur=0;
+function draw(p){
+  const svg=$('plot'),r=Math.max(Math.abs(p.h),Math.abs(p.k))+p.a,H=(r||1)*1.2,s=180/H,X=x=>200+x*s,Y=y=>200-y*s;
+  const t=p.rot*Math.PI/180,fx=Math.cos(t)*p.c,fy=Math.sin(t)*p.c;
+  svg.innerHTML='<line class="ax" x1="10" y1="'+Y(0)+'" x2="390" y2="'+Y(0)+'"/><line class="ax" x1="'+X(0)+'" y1="10" x2="'+X(0)+'" y2="390"/>'+
+  '<ellipse class="el" cx="'+X(p.h)+'" cy="'+Y(p.k)+'" rx="'+p.a*s+'" ry="'+Math.max(p.b*s,0.5)+'" transform="rotate('+(-p.rot)+' '+X(p.h)+' '+Y(p.k)+')"/>'+
+  '<circle class="fc" r="5" cx="'+X(p.h-fx)+'" cy="'+Y(p.k-fy)+'"/><circle class="fc" r="5" cx="'+X(p.h+fx)+'" cy="'+Y(p.k+fy)+'"/><circle class="ct" r="3" cx="'+X(p.h)+'" cy="'+Y(p.k)+'"/>'+
+  '<text class="tx" x="392" y="'+(Y(0)-6)+'" text-anchor="end">x (±'+fmt(H,2)+')</text><text class="tx" x="'+(X(0)+6)+'" y="22">y</text>';
+}
+function calc(){
+  const M=MODES[cur],v={};
+  M.f.forEach(f=>{const el=$('i_'+f[0]);v[f[0]]=f[3]?el.value:num(el.value)});
+  if(cur===3)v.k=num(v.k);
+  const bad=M.f.some(f=>!f[3]&&!isFinite(v[f[0]]));
+  const res=bad?{error:'Isi semua kolom dengan angka.'}:M.run(v);
+  if(res.error){$('eq').innerHTML='<span class="err">'+res.error+'</span>';$('out').innerHTML='';$('plot').innerHTML='';$('cap').textContent='';return}
+  $('eq').textContent=res.eq;$('cap').textContent=res.cap||'';draw(res.plot);
+  $('out').innerHTML=res.rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>').join('');
+}
+function build(){
+  const M=MODES[cur];$('note').textContent=M.note;
+  $('tabs').innerHTML=MODES.map((m,i)=>'<button role="tab" aria-selected="'+(i===cur)+'" data-i="'+i+'">'+m.name+'</button>').join('');
+  $('form').innerHTML=M.f.map(f=>'<label for="i_'+f[0]+'">'+f[1]+'</label><div class="f">'+(f[3]?'<select id="i_'+f[0]+'">'+f[3].map(o=>'<option value="'+o[0]+'"'+(o[0]===String(f[2])?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>':'<input id="i_'+f[0]+'" type="text" inputmode="decimal" value="'+f[2]+'">')+'<span class="u">'+(f[4]||'')+'</span></div>').join('');
+  $('pre').innerHTML=M.pre.map((p,i)=>'<button data-p="'+i+'">'+p[0]+'</button>').join('');
+  $('form').oninput=calc;$('form').onchange=calc;calc();
+}
+$('tabs').onclick=e=>{const i=e.target.dataset.i;if(i!==undefined){cur=+i;build()}};
+$('pre').onclick=e=>{const i=e.target.dataset.p;if(i===undefined)return;let d=MODES[cur].pre[i][1];if(typeof d==='string')d=JSON.parse(d);for(const k in d)$('i_'+k).value=d[k];calc()};
+build();
+</script>
+</body>
+</html>
